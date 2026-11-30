@@ -102,12 +102,13 @@ export type PortalResultado = PortalOk | PortalFalha
 
 const TURNOS: Turno[] = ['manha', 'tarde', 'pos_laboral']
 const ESTADOS: EstadoInscricao[] = ['pendente', 'em_analise', 'aprovado', 'rejeitado', 'com_pendencia']
-const TIPOS_DOC: TipoDocumento[] = ['bi', 'foto_passe', 'certificado', 'comprovativo_pagamento']
+const TIPOS_DOC: TipoDocumento[] = ['bi', 'bi_verso', 'foto_passe', 'certificado', 'comprovativo_pagamento']
 const TIPOS_AV: TipoAvaliacao[] = ['avaliacao', 'exame', 'recurso']
 
 /** Documentos que devem existir numa inscrição feita pelo site. */
 export const DOCUMENTOS_ESPERADOS: { tipo: TipoDocumento; obrigatorio: boolean }[] = [
   { tipo: 'bi', obrigatorio: true },
+  { tipo: 'bi_verso', obrigatorio: true },
   { tipo: 'comprovativo_pagamento', obrigatorio: false },
 ]
 

@@ -8,7 +8,7 @@ export type EstadoInscricao =
   | 'rejeitado'
   | 'com_pendencia'
 
-export type TipoDocumento = 'bi' | 'foto_passe' | 'certificado' | 'comprovativo_pagamento'
+export type TipoDocumento = 'bi' | 'bi_verso' | 'foto_passe' | 'certificado' | 'comprovativo_pagamento'
 
 export type EstadoAluno = 'ativo' | 'trancado' | 'concluido'
 
@@ -166,7 +166,8 @@ export const TURNO_LABELS: Record<Turno, string> = {
 }
 
 export const TIPO_DOC_LABELS: Record<TipoDocumento, string> = {
-  bi: 'Bilhete de Identidade',
+  bi: 'Bilhete de Identidade (frente)',
+  bi_verso: 'Bilhete de Identidade (verso)',
   foto_passe: 'Foto / Passe',
   certificado: 'Certificado',
   comprovativo_pagamento: 'Comprovativo de Pagamento',

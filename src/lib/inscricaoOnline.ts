@@ -31,7 +31,10 @@ export interface DadosInscricao {
 }
 
 export interface AnexosInscricao {
+  /** Frente do BI (`bi`). */
   bi: File | null
+  /** Parte de trás do BI (`bi_verso`). */
+  biVerso: File | null
   reciboFicheiro: File | null
   reciboTexto: string
 }
@@ -165,7 +168,12 @@ export async function submeterInscricao(
   const avisos: string[] = []
   const marca = Date.now()
 
-  const enviar = async (file: File, prefixo: string, tipo: 'bi' | 'comprovativo_pagamento', rotulo: string) => {
+  const enviar = async (
+    file: File,
+    prefixo: string,
+    tipo: 'bi' | 'bi_verso' | 'comprovativo_pagamento',
+    rotulo: string,
+  ) => {
     const ficheiro = await comprimirImagem(file)
     const caminho = `${linha.inscricao_id}/${prefixo}-${marca}.${extensao(ficheiro)}`
     const { error: erroUpload } = await supabase.storage.from(BUCKET).upload(caminho, ficheiro, {
@@ -184,7 +192,8 @@ export async function submeterInscricao(
     if (erroAnexo) avisos.push(`${rotulo} chegou ao servidor mas não ficou registado — leve-o à secretaria.`)
   }
 
-  if (anexos.bi) await enviar(anexos.bi, 'bi', 'bi', 'A foto do BI')
+  if (anexos.bi) await enviar(anexos.bi, 'bi-frente', 'bi', 'A foto da frente do BI')
+  if (anexos.biVerso) await enviar(anexos.biVerso, 'bi-verso', 'bi_verso', 'A foto do verso do BI')
   if (anexos.reciboFicheiro) {
     await enviar(anexos.reciboFicheiro, 'recibo', 'comprovativo_pagamento', 'O comprovativo do pagamento')
   }

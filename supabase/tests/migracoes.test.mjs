@@ -48,6 +48,7 @@ const FICHEIROS = [
   '041_nome_normalizado_aluno.sql',
   '042_nome_normalizado_inscricao_publica.sql',
   '043_nome_normalizado_inscricao_publica_sem_edicoes.sql',
+  '044_bi_frente_e_verso.sql',
 ]
 
 // ---------------------------------------------------------------- ferramentas
@@ -1503,6 +1504,22 @@ verificar('040: documento validado aparece como validado, sem URL',
     fichaDe(pDocs, 'Curso Portal').documentos[0].validado === true &&
     !JSON.stringify(pDocs?.inscricoes).includes('bi-1.jpg'),
   JSON.stringify(fichaDe(pDocs, 'Curso Portal')?.documentos))
+
+// --- 044: o BI tem frente e verso, como dois documentos -------------------
+await como(staff, `
+  insert into public.documentos_inscricao (inscricao_id, tipo_documento, url_ficheiro)
+    values ('${rC1.inscricao_id}', 'bi_verso', '${rC1.inscricao_id}/bi-verso-1.jpg')
+`)
+const pVerso = await portal(rC1.referencia, 'novapass1')
+const verso = (fichaDe(pVerso, 'Curso Portal')?.documentos ?? []).find((d) => d.tipo === 'bi_verso')
+verificar('044: o verso do BI entra como documento próprio, à espera de validação',
+  fichaDe(pVerso, 'Curso Portal')?.documentos?.length === 2 && verso?.validado === false && verso?.tem_ficheiro === true,
+  JSON.stringify(fichaDe(pVerso, 'Curso Portal')?.documentos))
+verificar('044: frente e verso ficam separados na ficha do candidato',
+  (fichaDe(pVerso, 'Curso Portal')?.documentos ?? []).some((d) => d.tipo === 'bi' && d.validado === true) &&
+    (fichaDe(pVerso, 'Curso Portal')?.documentos ?? []).filter((d) => d.tipo === 'bi_verso').length === 1)
+verificar('044: o anexo pelo site aceita o tipo bi_verso',
+  (await como(null, `select public.anexar_documento_inscricao('${rC1.inscricao_id}', 'bi_verso', '${rC1.inscricao_id}/bi-verso-2.jpg') as id`))[0].id !== null)
 
 await db.exec(`
   insert into public.alunos_matriculados (id, inscricao_id, numero_estudante, turma_id)

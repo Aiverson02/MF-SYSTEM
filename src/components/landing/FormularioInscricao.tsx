@@ -136,6 +136,7 @@ export default function FormularioInscricao({
     vazia(),
   ])
   const [bi, setBi] = useState<File | null>(null)
+  const [biVerso, setBiVerso] = useState<File | null>(null)
   const [recibo, setRecibo] = useState<File | null>(null)
   const [reciboTexto, setReciboTexto] = useState('')
   const [invalidos, setInvalidos] = useState<Record<string, boolean>>({})
@@ -195,6 +196,7 @@ export default function FormularioInscricao({
     setEscolhas([vazia(), vazia(), vazia()])
     onTurnoChange?.(null)
     setBi(null)
+    setBiVerso(null)
     setRecibo(null)
     setReciboTexto('')
     setInvalidos({})
@@ -202,9 +204,10 @@ export default function FormularioInscricao({
     setSucesso(null)
   }
 
-  const escolherAnexo = (file: File | null, tipo: 'bi' | 'recibo') => {
+  const escolherAnexo = (file: File | null, tipo: 'bi' | 'bi_verso' | 'recibo') => {
     if (!file) {
       if (tipo === 'bi') setBi(null)
+      else if (tipo === 'bi_verso') setBiVerso(null)
       else setRecibo(null)
       return
     }
@@ -215,6 +218,7 @@ export default function FormularioInscricao({
     }
     setErro(null)
     if (tipo === 'bi') setBi(file)
+    else if (tipo === 'bi_verso') setBiVerso(file)
     else setRecibo(file)
   }
 
@@ -245,6 +249,7 @@ export default function FormularioInscricao({
     }
 
     if (!bi) faltas.bi = true
+    if (!biVerso) faltas.biVerso = true
     if (password.length < PASSWORD_MIN) faltas.password = true
     setInvalidos(faltas)
 
@@ -253,7 +258,7 @@ export default function FormularioInscricao({
     if (faltas.telefone) nomes.push('o WhatsApp')
     if (faltas.curso0) nomes.push('o primeiro curso')
     if (Object.keys(faltas).some((k) => k.startsWith('turno'))) nomes.push('o turno de cada curso')
-    if (faltas.bi) nomes.push('a foto do BI')
+    if (faltas.bi || faltas.biVerso) nomes.push('as fotos da frente e do verso do BI')
     if (faltas.password) nomes.push(`a palavra-passe (mínimo ${PASSWORD_MIN} caracteres)`)
 
     if (nomes.length > 0) {
@@ -290,6 +295,7 @@ export default function FormularioInscricao({
             },
             {
               bi,
+              biVerso,
               // O comprovativo é um só: fica na primeira inscrição.
               reciboFicheiro: i === 0 ? recibo : null,
               reciboTexto: i === 0 ? reciboTexto : '',
@@ -571,15 +577,27 @@ export default function FormularioInscricao({
           </div>
 
           <CampoFicheiro
-            id={`${base}-bi`}
-            legenda="Foto ou ficheiro do BI"
-            ajuda="JPG, PNG, WebP ou PDF, até 5 MB. Uma foto da frente do BI chega. É usada nas inscrições que enviar."
+            id={`${base}-bi-frente`}
+            legenda="Frente do BI"
+            ajuda="JPG, PNG, WebP ou PDF, até 5 MB. A parte de frente do BI, com a fotografia. É usada nas inscrições que enviar."
             obrigatorio
             aceites="image/jpeg,image/png,image/webp,application/pdf"
             file={bi}
             invalido={invalidos.bi}
             onEscolher={(file) => escolherAnexo(file, 'bi')}
             onRemover={() => setBi(null)}
+          />
+
+          <CampoFicheiro
+            id={`${base}-bi-verso`}
+            legenda="Verso do BI"
+            ajuda="JPG, PNG, WebP ou PDF, até 5 MB. A parte de trás do BI, com os dados da filiação e a validade."
+            obrigatorio
+            aceites="image/jpeg,image/png,image/webp,application/pdf"
+            file={biVerso}
+            invalido={invalidos.biVerso}
+            onEscolher={(file) => escolherAnexo(file, 'bi_verso')}
+            onRemover={() => setBiVerso(null)}
           />
 
           <CampoFicheiro
