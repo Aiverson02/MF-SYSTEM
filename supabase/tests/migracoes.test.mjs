@@ -45,6 +45,7 @@ const FICHEIROS = [
   '031_landing_publica.sql',
   '039_portal_publico.sql',
   '040_aluno_referencia_e_password.sql',
+  '041_nome_normalizado_aluno.sql',
 ]
 
 // ---------------------------------------------------------------- ferramentas
@@ -1387,6 +1388,29 @@ verificar('040: outro aluno recebe a referência seguinte',
 
 const rCurta = await registar('Candidato Curta', null, '84 555 0003', cB, '123')
 verificar('040: palavra-passe com menos de 6 caracteres é recusada', rCurta?.inscricao_id === null)
+
+// --- O nome escrito de outra maneira é a mesma pessoa ----------------------
+verificar('040: o nome normalizado ignora acentos, maiúsculas e espaços',
+  (await db.query(`select public.normalizar_nome_aluno('  JOÃO   da   Silva ') as n`)).rows[0].n === 'JOAO DA SILVA')
+
+const rE1 = await registar('João Silva', null, '84 999 0010', cA, 'mesmapass')
+const rE2 = await registar('  joao   SILVA ', null, '+258 84 999 0010', cB, 'mesmapass')
+verificar('040: "João Silva" e "Joao Silva" partilham a referência',
+  !!rE1?.referencia && rE2?.referencia === rE1.referencia,
+  `${rE1?.referencia} / ${rE2?.referencia}`)
+verificar('040: duas grafias do mesmo nome ficam numa só conta',
+  (await db.query(`select count(*)::int as n from public.alunos_portal where telefone = '849990010'`)).rows[0].n === 1)
+verificar('040: o nome gravado mantém a grafia do aluno',
+  (await db.query(`select nome_completo from public.alunos_portal where referencia = '${rE1.referencia}'`)).rows[0].nome_completo === 'João Silva')
+
+let duplicadoRecusado = false
+try {
+  await db.query(`insert into public.alunos_portal (referencia, nome_completo, telefone)
+                  values ('19990001', 'JOAO  SILVA', '849990010')`)
+} catch (e) {
+  duplicadoRecusado = /ux_alunos_portal_identidade/.test(e.message ?? '')
+}
+verificar('040: a base recusa duas contas com o mesmo nome normalizado', duplicadoRecusado)
 
 // --- Consulta com referência + palavra-passe --------------------------------
 const pErrada = await portal(rC1.referencia, 'errada123')

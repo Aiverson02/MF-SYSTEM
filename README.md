@@ -76,6 +76,10 @@ números. As migrations que definem a segurança e o modelo de papéis:
   `submeter_inscricao_publica` e acrescenta a conta), `portal_publico` passa a
   pedir **referência + palavra-passe** e devolve todas as inscrições, e
   `portal_recuperar` é o *Esqueceu a palavra-passe?*.
+- `041` — o nome do aluno é comparado na forma normalizada
+  (`normalizar_nome_aluno`: sem acentos, em maiúsculas e com um só espaço),
+  tanto na procura da conta como no índice único. "João Silva", "Joao Silva" e
+  "  JOÃO   SILVA " são a mesma pessoa e recebem a mesma referência.
 
 ### Portal do aluno (site público)
 
