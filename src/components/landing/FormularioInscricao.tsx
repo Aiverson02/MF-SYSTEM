@@ -14,6 +14,8 @@ interface Props {
   /** Preço de tabela, antes de haver curso escolhido. */
   mensalidadeBase: number
   onTurnoChange?: (turno: Turno | null) => void
+  /** Leva o número acabado de receber para o portal de consulta. */
+  onConsultar?: (numero: string) => void
 }
 
 interface Escolha {
@@ -110,7 +112,13 @@ function CampoFicheiro({
  * validação na secretaria). Se uma falhar, as outras ficam registadas — o
  * candidato vê exactamente o que entrou e o que ficou por fazer.
  */
-export default function FormularioInscricao({ cursos, cursoInicial, mensalidadeBase, onTurnoChange }: Props) {
+export default function FormularioInscricao({
+  cursos,
+  cursoInicial,
+  mensalidadeBase,
+  onTurnoChange,
+  onConsultar,
+}: Props) {
   const base = useId()
   const [nome, setNome] = useState('')
   const [telefone, setTelefone] = useState('')
@@ -329,8 +337,19 @@ export default function FormularioInscricao({ cursos, cursoInicial, mensalidadeB
           quando começam as aulas.
         </p>
         <p className="lp-texto">
-          <b>Estado:</b> pendente — aguarda confirmação dos documentos.
+          <b>Estado:</b> pendente — aguarda confirmação dos documentos. Pode acompanhar aqui, a qualquer
+          momento.
         </p>
+
+        {onConsultar && sucesso.linhas[0] && (
+          <button
+            type="button"
+            className="lp-btn lp-btn--larga"
+            onClick={() => onConsultar(sucesso.linhas[0].numero)}
+          >
+            Consultar esta inscrição
+          </button>
+        )}
 
         {sucesso.avisos.length > 0 && (
           <p className="lp-aviso">

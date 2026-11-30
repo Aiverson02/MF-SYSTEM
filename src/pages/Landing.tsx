@@ -17,6 +17,7 @@ import Valores from '../components/landing/Valores'
 import ComoFunciona from '../components/landing/ComoFunciona'
 import Localizacao from '../components/landing/Localizacao'
 import FormularioInscricao from '../components/landing/FormularioInscricao'
+import ConsultarInscricao from '../components/landing/ConsultarInscricao'
 
 const TITULO = 'Moz Future — Cursos de 3 meses'
 const DESCRICAO =
@@ -60,6 +61,9 @@ export default function Landing() {
   const [falhou, setFalhou] = useState(false)
   const [cursoId, setCursoId] = useState<string | null>(null)
   const [turno, setTurno] = useState<Turno | null>(null)
+  // Número passado do recibo para o portal, quando o candidato carrega em
+  // "Consultar esta inscrição".
+  const [numeroConsulta, setNumeroConsulta] = useState<string | null>(null)
 
   const carregar = useCallback(async () => {
     setFalhou(false)
@@ -104,6 +108,11 @@ export default function Landing() {
     document.getElementById('inscricao')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [])
 
+  const irParaConsulta = useCallback((numero?: string) => {
+    if (numero) setNumeroConsulta(numero)
+    document.getElementById('consulta')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [])
+
   const escolherCurso = useCallback(
     (id: string) => {
       setCursoId(id)
@@ -131,6 +140,7 @@ export default function Landing() {
         instituicao={catalogo?.instituicao ?? { nome: '', telefone: null, email: null, endereco: null, logo_url: null }}
         edicaoAno={edicaoAno}
         onInscrever={irParaFormulario}
+        onConsultar={() => irParaConsulta()}
       />
 
       <div className="lp-aberto">
@@ -333,8 +343,26 @@ export default function Landing() {
                 cursoInicial={cursoId}
                 mensalidadeBase={precoTabela}
                 onTurnoChange={setTurno}
+                onConsultar={irParaConsulta}
               />
             </div>
+          </div>
+        </section>
+
+        <section className="lp-sec" id="consulta">
+          <div className="lp-envolver">
+            <div className="lp-sec-cabeca">
+              <div>
+                <p className="lp-etiqueta">05 — A minha inscrição</p>
+                <h2 className="lp-h2">Estado, documentos e notas.</h2>
+              </div>
+              <p className="lp-sec-nota">
+                Para quem já se inscreveu: o número que recebeu no fim da inscrição e o BI ou o WhatsApp que
+                indicou. Nada de senhas.
+              </p>
+            </div>
+
+            <ConsultarInscricao numeroInicial={numeroConsulta} />
           </div>
         </section>
 
@@ -342,7 +370,7 @@ export default function Landing() {
           <div className="lp-envolver">
             <div className="lp-sec-cabeca">
               <div>
-                <p className="lp-etiqueta">05 — Perguntas frequentes</p>
+                <p className="lp-etiqueta">06 — Perguntas frequentes</p>
                 <h2 className="lp-h2">Antes de se inscrever.</h2>
               </div>
             </div>

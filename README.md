@@ -34,6 +34,11 @@ npm run build       # sistema central → dist/
 npm run build:site  # site público → dist-landing/
 ```
 
+O site público tem entrada própria (`src/main-landing.tsx`) e por isso não
+arrasta o código do painel: `dist-landing/` fica só com a landing e o
+formulário. `npm run test:db` aplica as migrations e verifica as regras de
+negócio, incluindo as do portal público.
+
 ## Banco de dados (Supabase)
 
 As migrations estão em `supabase/migrations/` e devem ser aplicadas **por ordem**
@@ -61,6 +66,21 @@ números. As migrations que definem a segurança e o modelo de papéis:
   cobranças, forma de pagamento dos certificados, vista
   `vw_movimentos_financeiros`, fecho do dia (`029`) e registo rápido de
   recebimentos com a RPC `registar_recebimento` (`030`).
+- `039` — portal público do candidato: RPC `portal_publico(número, BI ou
+  telemóvel)` com estado da inscrição, documentos recebidos/validados/em falta
+  e notas. A tabela `portal_tentativas` bloqueia 15 minutos depois de 5 falhas.
+
+### Portal do candidato (site público)
+
+O candidato consulta a inscrição em `/` → *A minha inscrição* com o número que
+recebeu (ou o número de estudante, já matriculado) mais o **BI ou o telemóvel**
+indicado na inscrição. O portal mostra o estado, a turma, que documentos faltam
+e as notas.
+
+As notas só ficam visíveis **depois de o formador fechar a pauta** desse item
+(`pautas.estado = 'fechada'`) — a mesma regra do portal dos formadores. A nota
+final só aparece quando todos os itens do curso estão fechados e lançados. O
+útil para a secretaria: fechar a pauta é o gesto que publica a nota ao aluno.
 
 ### Papéis e contas
 

@@ -1155,6 +1155,341 @@ textarea.lp-input {
   }
 }
 
+/* Portal do candidato ------------------------------------------------------- */
+
+.lp-topo-link {
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lp-tinta-fraca);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+
+.lp-topo-link:hover {
+  color: var(--lp-verde);
+}
+
+.lp-portal {
+  display: grid;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  gap: 44px;
+  align-items: start;
+  margin-top: 34px;
+}
+
+.lp-portal-form {
+  display: grid;
+  gap: 16px;
+  padding: 22px;
+  border: 1.5px solid var(--lp-tinta);
+  background: var(--lp-papel-alto);
+}
+
+.lp-portal-vazio {
+  padding: 22px;
+  border: 1px dashed var(--lp-linha-forte);
+  color: var(--lp-tinta-fraca);
+}
+
+.lp-portal-vazio-titulo {
+  margin: 0 0 8px;
+  font-family: 'Archivo', 'IBM Plex Sans', sans-serif;
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--lp-tinta);
+}
+
+.lp-portal-vazio .lp-texto {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.lp-portal-resultado {
+  display: grid;
+  gap: 14px;
+}
+
+.lp-ficha {
+  padding: 22px;
+  border: 1.5px solid var(--lp-tinta);
+  background: var(--lp-papel-alto);
+}
+
+.lp-ficha-topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  border-bottom: 1.5px solid var(--lp-tinta);
+}
+
+.lp-ficha-numero {
+  margin: 0;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+  color: var(--lp-verde);
+}
+
+.lp-ficha-nome {
+  margin: 4px 0 0;
+  font-family: 'Archivo', 'IBM Plex Sans', sans-serif;
+  font-weight: 700;
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+.lp-estado {
+  padding: 4px 10px;
+  border: 1px solid var(--lp-linha-forte);
+  border-radius: 999px;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.lp-estado--aprovado {
+  border-color: var(--lp-verde);
+  color: var(--lp-verde);
+}
+
+.lp-estado--rejeitado {
+  border-color: var(--lp-carimbo);
+  color: var(--lp-carimbo);
+}
+
+.lp-estado--pendente,
+.lp-estado--em_analise,
+.lp-estado--com_pendencia {
+  border-color: var(--lp-linha-forte);
+  color: var(--lp-tinta-fraca);
+}
+
+.lp-ficha-linhas {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+
+.lp-ficha-linhas > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--lp-linha);
+}
+
+.lp-ficha-linhas dt {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.64rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--lp-tinta-fantasma);
+}
+
+.lp-ficha-linhas dd {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-align: right;
+}
+
+.lp-ficha-secao {
+  margin: 24px 0 10px;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--lp-verde);
+}
+
+.lp-ficha-nota {
+  margin: 10px 0 0;
+  font-size: 0.88rem;
+  color: var(--lp-tinta-fraca);
+}
+
+.lp-docs {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-doc {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--lp-linha);
+  font-size: 0.9rem;
+}
+
+.lp-doc-estado {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: var(--lp-tinta-fraca);
+}
+
+.lp-doc--ok .lp-doc-estado {
+  color: var(--lp-verde);
+}
+
+.lp-doc--falta .lp-doc-estado {
+  color: var(--lp-carimbo);
+}
+
+.lp-notas {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 4px;
+}
+
+.lp-notas-legenda {
+  padding-bottom: 8px;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--lp-tinta-fantasma);
+}
+
+.lp-notas th,
+.lp-notas td {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--lp-linha);
+  text-align: left;
+  vertical-align: baseline;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.lp-notas thead th {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  font-weight: 500;
+  text-transform: uppercase;
+  color: var(--lp-tinta-fantasma);
+}
+
+.lp-notas tbody th {
+  font-weight: 600;
+}
+
+.lp-notas-tipo {
+  display: block;
+  margin-top: 2px;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lp-tinta-fantasma);
+}
+
+.lp-notas-valor {
+  text-align: right;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lp-notas-valor span {
+  color: var(--lp-tinta-fantasma);
+  font-size: 0.76rem;
+}
+
+.lp-boletim {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  margin-top: 18px;
+  border: 1px solid var(--lp-linha-forte);
+  background: var(--lp-linha-forte);
+}
+
+.lp-boletim > div {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  background: var(--lp-papel-alto);
+}
+
+.lp-boletim span {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--lp-tinta-fantasma);
+}
+
+.lp-boletim b {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.lp-boletim-final {
+  background: var(--lp-verde) !important;
+  color: var(--lp-papel-alto);
+}
+
+.lp-boletim-final span {
+  color: var(--lp-lima);
+}
+
+.lp-boletim-estado {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 9px 14px;
+  background: var(--lp-papel);
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.lp-boletim-estado.is-ok {
+  color: var(--lp-verde);
+}
+
+.lp-boletim-estado.is-reprovado {
+  color: var(--lp-carimbo);
+}
+
+@media (max-width: 820px) {
+  .lp-portal {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
+
+  .lp-boletim {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lp-topo-link {
+    display: none;
+  }
+}
+
 /* ----------------------------------------------------------------------------
    Base do documento
    O preflight do site público (styles/preflight.css) trata do reset; aqui fica

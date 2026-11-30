@@ -5,10 +5,12 @@ interface Props {
   /** Ano da edição que aceita inscrições (ex.: 2027). */
   edicaoAno: number
   onInscrever: () => void
+  /** Atalho para o portal de consulta (candidatos já inscritos). */
+  onConsultar: () => void
 }
 
 /** Cabeçalho: marca (logotipo quando carregado) + carimbo da edição + CTA. */
-export default function Cabecalho({ instituicao, edicaoAno, onInscrever }: Props) {
+export default function Cabecalho({ instituicao, edicaoAno, onInscrever, onConsultar }: Props) {
   return (
     <header className="lp-topo">
       <div className="lp-envolver lp-topo-in">
@@ -27,6 +29,9 @@ export default function Cabecalho({ instituicao, edicaoAno, onInscrever }: Props
             <span className="lp-selo-ponto" aria-hidden />
             Inscrições abertas · Edição {edicaoAno}
           </p>
+          <button type="button" className="lp-topo-link" onClick={onConsultar}>
+            Consultar inscrição
+          </button>
           <button type="button" className="lp-btn" onClick={onInscrever}>
             Inscrever-me
           </button>

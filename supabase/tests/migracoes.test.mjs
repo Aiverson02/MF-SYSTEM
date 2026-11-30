@@ -43,6 +43,7 @@ const FICHEIROS = [
   '029_financas_diarias.sql',
   '030_recebimentos_rapidos.sql',
   '031_landing_publica.sql',
+  '039_portal_publico.sql',
 ]
 
 // ---------------------------------------------------------------- ferramentas
@@ -1327,6 +1328,143 @@ await esperaErro(staff,
 await esperaErro(staff,
   `insert into public.documentos_inscricao (inscricao_id, tipo_documento) values ('${a1}', 'bi')`,
   /documentos_inscricao_conteudo_check/, '031: documento sem ficheiro nem texto é recusado')
+
+// ===========================================================================
+grupo('039 — portal público: estado, documentos e notas')
+
+const cPortal = 'efefefef-0000-0000-0000-000000000005'
+const tC = '33330000-0000-0000-0000-000000000001'
+const iC = 'c1000000-0000-0000-0000-000000000001'
+const amC = 'ac000000-0000-0000-0000-000000000001'
+
+await db.exec(`
+  insert into public.cursos (id, nome, codigo) values ('${cPortal}', 'Curso Portal', 'CP');
+  insert into public.turmas (id, curso_id, nome_turma, turno, ano_lectivo, limite_vagas)
+    values ('${tC}', '${cPortal}', 'P-Manhã', 'manha'::public.turno, 2027, 30);
+  insert into public.inscricoes
+    (id, numero_inscricao, nome_completo, numero_bi, data_nascimento, telefone_whatsapp,
+     curso_id, turno_pretendido, turma_id, estado)
+    values ('${iC}', 'INS-2027-000001', 'Candidato C', '1109C', '2006-05-05', '+258 84 999 0001',
+            '${cPortal}', 'manha'::public.turno, '${tC}', 'aprovado');
+  insert into public.alunos_matriculados (id, inscricao_id, numero_estudante, turma_id)
+    values ('${amC}', '${iC}', 'EST-2027-000001', '${tC}');
+  insert into public.avaliacoes (id, curso_id, nome, tipo, peso, ordem) values
+    ('aa000000-0000-0000-0000-000000000001', '${cPortal}', 'Avaliação 1', 'avaliacao', 1, 1),
+    ('aa000000-0000-0000-0000-000000000002', '${cPortal}', 'Exame Final', 'exame', 2, 2);
+`)
+
+const avC1 = 'aa000000-0000-0000-0000-000000000001'
+const avC2 = 'aa000000-0000-0000-0000-000000000002'
+
+/** A RPC devolve jsonb; em pglite pode chegar como objecto. */
+const portal = async (numero, ident) =>
+  (await como(null, `select public.portal_publico($1, $2) as r`, [numero, ident]))[0].r
+
+// Identidade: telemóvel formatado de outra maneira continua a valer.
+const pC = await portal('INS-2027-000001', '+258 849990001')
+verificar('039: consulta com telemóvel (formato diferente) encontra a inscrição',
+  pC?.ok === true && pC?.inscricao?.numero === 'INS-2027-000001', JSON.stringify(pC?.motivo))
+verificar('039: devolve nome, curso, turno, turma e estado',
+  pC?.inscricao?.nome === 'Candidato C' && pC?.inscricao?.curso === 'Curso Portal' &&
+  pC?.inscricao?.turno === 'manha' && pC?.inscricao?.turma?.nome === 'P-Manhã' &&
+  pC?.inscricao?.estado === 'aprovado')
+verificar('039: aluno matriculado traz o número de estudante',
+  pC?.aluno?.numero_estudante === 'EST-2027-000001')
+
+// Pelo número de estudante e pelo BI, sem distinguir maiúsculas.
+const pEst = await portal('est-2027-000001', '1109c')
+verificar('039: número de estudante + BI também consulta',
+  pEst?.ok === true && pEst?.inscricao?.numero === 'INS-2027-000001')
+
+// Inscrição sem BI (opcional desde a 024): o telemóvel sozinho identifica.
+const iSemBi = 'c2000000-0000-0000-0000-000000000002'
+await db.exec(`
+  insert into public.inscricoes
+    (id, numero_inscricao, nome_completo, numero_bi, data_nascimento, telefone_whatsapp,
+     curso_id, turno_pretendido, estado)
+    values ('${iSemBi}', 'INS-2027-000002', 'Candidato Sem BI', null, null, '84 111 2222',
+            '${cPortal}', 'tarde'::public.turno, 'pendente');
+`)
+
+const pSemBi = await portal('INS-2027-000002', '841112222')
+verificar('039: inscrição sem BI consulta-se só pelo telemóvel',
+  pSemBi?.ok === true && pSemBi?.inscricao?.numero === 'INS-2027-000002' &&
+  pSemBi?.inscricao?.nome === 'Candidato Sem BI' && pSemBi?.inscricao?.estado === 'pendente',
+  JSON.stringify(pSemBi?.motivo))
+verificar('039: sem BI, a inscrição responde sem notas (ainda não matriculado)',
+  pSemBi?.aluno === null && pSemBi?.notas === null, JSON.stringify(pSemBi?.notas))
+
+// O telemóvel tem de casar: sem BI não há segundo factor alternativo.
+const pSemBiErrado = await portal('INS-2027-000002', '849999999')
+verificar('039: sem BI, outro telemóvel devolve nao_encontrado',
+  pSemBiErrado?.ok === false && pSemBiErrado?.motivo === 'nao_encontrado')
+
+// Segundo factor errado: não revela nada.
+const pErrado = await portal('INS-2027-000001', '9999X')
+verificar('039: BI/telemóvel errado devolve nao_encontrado',
+  pErrado?.ok === false && pErrado?.motivo === 'nao_encontrado')
+
+const pSemDados = await portal('', '')
+verificar('039: sem número nem identificador devolve dados',
+  pSemDados?.ok === false && pSemDados?.motivo === 'dados')
+
+// Documentos: lista sem URLs.
+verificar('039: inscrição sem documentos devolve lista vazia',
+  Array.isArray(pC?.documentos) && pC.documentos.length === 0)
+
+await como(staff, `
+  insert into public.documentos_inscricao (inscricao_id, tipo_documento, url_ficheiro, estado_validacao)
+    values ('${iC}', 'bi', '${iC}/bi-1.jpg', true)
+`)
+const pDocs = await portal('INS-2027-000001', '849990001')
+verificar('039: documento validado aparece como validado, sem URL',
+  pDocs?.documentos?.length === 1 && pDocs.documentos[0].tipo === 'bi' &&
+  pDocs.documentos[0].validado === true &&
+  !JSON.stringify(pDocs.documentos).includes('bi-1.jpg'), JSON.stringify(pDocs?.documentos))
+
+// Notas: pauta aberta esconde; fechada publica.
+await db.exec(`
+  insert into public.pautas (turma_id, avaliacao_id, estado) values
+    ('${tC}', '${avC1}', 'aberta'), ('${tC}', '${avC2}', 'aberta');
+  insert into public.notas (aluno_id, avaliacao_id, nota) values
+    ('${amC}', '${avC1}', 15), ('${amC}', '${avC2}', 10);
+`)
+const pAberto = await portal('INS-2027-000001', '1109C')
+verificar('039: pauta aberta não publica notas nem nota final',
+  pAberto?.notas?.liberadas?.length === 0 && pAberto?.notas?.resumo === null &&
+  pAberto?.notas?.pendentes === 2, JSON.stringify(pAberto?.notas))
+
+await como(staff, `
+  update public.pautas set estado = 'fechada', fechada_em = now()
+   where turma_id = '${tC}' and avaliacao_id = '${avC1}'
+`)
+const pParcial = await portal('INS-2027-000001', '1109C')
+verificar('039: pauta fechada publica só esse item',
+  pParcial?.notas?.liberadas?.length === 1 &&
+  pParcial?.notas?.liberadas[0].item === 'Avaliação 1' &&
+  Number(pParcial.notas.liberadas[0].nota) === 15 &&
+  pParcial?.notas?.pendentes === 1 && pParcial?.notas?.resumo === null,
+  JSON.stringify(pParcial?.notas))
+
+await como(staff, `
+  update public.pautas set estado = 'fechada', fechada_em = now()
+   where turma_id = '${tC}' and avaliacao_id = '${avC2}'
+`)
+const pFinal = await portal('INS-2027-000001', '1109C')
+verificar('039: tudo fechado publica a nota final da vista',
+  pFinal?.notas?.liberadas?.length === 2 && pFinal?.notas?.pendentes === 0 &&
+  Number(pFinal?.notas?.resumo?.final) === 11.67 && pFinal?.notas?.resumo?.aprovado === true,
+  JSON.stringify(pFinal?.notas?.resumo))
+
+// Travão a tentativas: 5 falhas bloqueiam, mesmo com os dados certos depois.
+for (let i = 0; i < 5; i++) await portal('INS-2027-000001', '0000-ERRADO')
+const pBloqueado = await portal('INS-2027-000001', '1109C')
+verificar('039: 5 falhas seguidas bloqueiam a consulta',
+  pBloqueado?.ok === false && pBloqueado?.motivo === 'bloqueado', JSON.stringify(pBloqueado))
+const privTentativas = (await db.query(
+  `select has_table_privilege('anon', 'public.portal_tentativas', 'SELECT') as pode`,
+)).rows[0].pode
+verificar('039: anon não tem privilégio nenhum em portal_tentativas', privTentativas === false)
 
 // ===========================================================================
 console.log(falhas === 0 ? `\n${total} verificações passaram.` : `\n${falhas} de ${total} verificações FALHARAM.`)
