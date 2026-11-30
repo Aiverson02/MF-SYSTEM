@@ -2,12 +2,15 @@ import { supabase } from './supabase'
 import type { EstadoInscricao, TipoAvaliacao, TipoDocumento, Turno } from '../types/database'
 
 /**
- * Consulta pública da inscrição (migração 039).
+ * Portal do aluno (migração 040).
  *
- * O candidato identifica-se com o número de inscrição (ou o número de
- * estudante, já depois da matrícula) mais o BI que indicou ou o telemóvel com
- * que se inscreveu. O servidor devolve só o que é dele: estado, documentos e
- * as notas que o formador já publicou (pauta fechada).
+ * O aluno identifica-se com a referência que recebeu (ano + número, ex.: 20260001)
+ * e a palavra-passe que definiu na inscrição. A referência é a mesma para todos
+ * os cursos; o servidor devolve as fichas todas — estado, documentos e as notas
+ * que o formador já publicou (pauta fechada).
+ *
+ * Esqueceu-se da palavra-passe: referência + telemóvel da inscrição definem
+ * uma nova (`recuperarPassword`).
  */
 
 export type MotivoFalha = 'dados' | 'nao_encontrado' | 'bloqueado'
@@ -46,18 +49,6 @@ export interface TurmaPortal {
   ano: number | null
 }
 
-export interface InscricaoPortal {
-  numero: string
-  nome: string
-  curso: string
-  cursoCodigo: string
-  turno: Turno
-  estado: EstadoInscricao
-  motivoRejeicao: string | null
-  criadaEm: string | null
-  turma: TurmaPortal | null
-}
-
 export interface AlunoPortal {
   numeroEstudante: string
   estado: string
@@ -74,12 +65,32 @@ export interface NotasPortal {
   resumo: ResumoPortal | null
 }
 
-export interface PortalOk {
-  ok: true
-  inscricao: InscricaoPortal
+/** Uma inscrição (um curso) da conta do aluno. */
+export interface InscricaoPortal {
+  /** Código interno da inscrição (a secretaria usa-o). */
+  numero: string
+  curso: string
+  cursoCodigo: string
+  turno: Turno
+  estado: EstadoInscricao
+  motivoRejeicao: string | null
+  criadaEm: string | null
+  turma: TurmaPortal | null
   documentos: DocumentoPortal[]
   aluno: AlunoPortal | null
   notas: NotasPortal | null
+}
+
+export interface ContaPortal {
+  referencia: string
+  nome: string
+  telefone: string
+}
+
+export interface PortalOk {
+  ok: true
+  aluno: ContaPortal
+  inscricoes: InscricaoPortal[]
 }
 
 export interface PortalFalha {
@@ -99,6 +110,14 @@ export const DOCUMENTOS_ESPERADOS: { tipo: TipoDocumento; obrigatorio: boolean }
   { tipo: 'bi', obrigatorio: true },
   { tipo: 'comprovativo_pagamento', obrigatorio: false },
 ]
+
+export const REFERENCIA_MIN = 6
+export const PASSWORD_MIN = 6
+
+/** A referência é só dígitos: 20260001. */
+export function normalizarReferencia(valor: string): string {
+  return valor.replace(/[^0-9]/g, '')
+}
 
 function obj(valor: unknown): Record<string, unknown> | null {
   return valor && typeof valor === 'object' && !Array.isArray(valor) ? (valor as Record<string, unknown>) : null
@@ -194,59 +213,29 @@ function normalizarNotas(bruto: unknown): NotasPortal | null {
   }
 }
 
-function mensagemDoErro(erro: { message?: string } | null): string {
-  const m = erro?.message?.trim() ?? ''
-  if (/failed to fetch|networkerror|load failed|fetch failed/i.test(m)) {
-    return 'Sem ligação à internet. Verifique a ligação e tente outra vez.'
-  }
-  return 'Não foi possível consultar agora. Tente outra vez dentro de momentos.'
-}
+function normalizarInscricao(bruto: unknown): InscricaoPortal | null {
+  const i = obj(bruto)
+  if (!i || typeof i.curso !== 'string') return null
 
-export async function consultarPortal(numero: string, identificador: string): Promise<PortalResultado> {
-  const { data, error } = await supabase.rpc('portal_publico', {
-    p_numero: numero.trim(),
-    p_identificador: identificador.trim(),
-  })
-
-  if (error) throw new ErroPortal(mensagemDoErro(error))
-
-  const bruto = obj(data)
-  if (!bruto || bruto.ok !== true) {
-    const motivo = bruto?.motivo
-    return {
-      ok: false,
-      motivo: motivo === 'bloqueado' || motivo === 'dados' ? motivo : 'nao_encontrado',
-    }
-  }
-
-  const inscricao = obj(bruto.inscricao)
-  if (!inscricao || typeof inscricao.numero !== 'string') {
-    throw new ErroPortal('Resposta inesperada do servidor. Tente outra vez.')
-  }
-
-  const turma = obj(inscricao.turma)
-  const aluno = obj(bruto.aluno)
+  const turma = obj(i.turma)
+  const aluno = obj(i.aluno)
 
   return {
-    ok: true,
-    inscricao: {
-      numero: inscricao.numero,
-      nome: texto(inscricao.nome) ?? '',
-      curso: texto(inscricao.curso) ?? '',
-      cursoCodigo: texto(inscricao.curso_codigo) ?? '',
-      turno: turno(inscricao.turno),
-      estado: estado(inscricao.estado),
-      motivoRejeicao: texto(inscricao.motivo_rejeicao),
-      criadaEm: texto(inscricao.criada_em),
-      turma: turma
-        ? {
-            nome: texto(turma.nome) ?? '',
-            turno: turno(turma.turno),
-            ano: num(turma.ano),
-          }
-        : null,
-    },
-    documentos: normalizarDocumentos(bruto.documentos),
+    numero: texto(i.numero) ?? '',
+    curso: i.curso,
+    cursoCodigo: texto(i.curso_codigo) ?? '',
+    turno: turno(i.turno),
+    estado: estado(i.estado),
+    motivoRejeicao: texto(i.motivo_rejeicao),
+    criadaEm: texto(i.criada_em),
+    turma: turma
+      ? {
+          nome: texto(turma.nome) ?? '',
+          turno: turno(turma.turno),
+          ano: num(turma.ano),
+        }
+      : null,
+    documentos: normalizarDocumentos(i.documentos),
     aluno: aluno
       ? {
           numeroEstudante: texto(aluno.numero_estudante) ?? '',
@@ -256,6 +245,73 @@ export async function consultarPortal(numero: string, identificador: string): Pr
           turno: turnoOuNull(aluno.turno),
         }
       : null,
-    notas: normalizarNotas(bruto.notas),
+    notas: normalizarNotas(i.notas),
   }
+}
+
+function motivoDoBruto(bruto: Record<string, unknown> | null): MotivoFalha {
+  const motivo = bruto?.motivo
+  return motivo === 'bloqueado' || motivo === 'dados' ? motivo : 'nao_encontrado'
+}
+
+function mensagemDoErro(erro: { message?: string } | null): string {
+  const m = erro?.message?.trim() ?? ''
+  if (/failed to fetch|networkerror|load failed|fetch failed/i.test(m)) {
+    return 'Sem ligação à internet. Verifique a ligação e tente outra vez.'
+  }
+  return 'Não foi possível consultar agora. Tente outra vez dentro de momentos.'
+}
+
+export async function consultarPortal(referencia: string, password: string): Promise<PortalResultado> {
+  const { data, error } = await supabase.rpc('portal_publico', {
+    p_referencia: normalizarReferencia(referencia),
+    p_password: password,
+  })
+
+  if (error) throw new ErroPortal(mensagemDoErro(error))
+
+  const bruto = obj(data)
+  if (!bruto || bruto.ok !== true) {
+    return { ok: false, motivo: motivoDoBruto(bruto) }
+  }
+
+  const aluno = obj(bruto.aluno)
+  if (!aluno || typeof aluno.referencia !== 'string') {
+    throw new ErroPortal('Resposta inesperada do servidor. Tente outra vez.')
+  }
+
+  return {
+    ok: true,
+    aluno: {
+      referencia: aluno.referencia,
+      nome: texto(aluno.nome) ?? '',
+      telefone: texto(aluno.telefone) ?? '',
+    },
+    inscricoes: (Array.isArray(bruto.inscricoes) ? bruto.inscricoes : []).flatMap((item) => {
+      const inscricao = normalizarInscricao(item)
+      return inscricao ? [inscricao] : []
+    }),
+  }
+}
+
+/** "Esqueceu a palavra-passe?" — referência + telemóvel definem uma nova. */
+export async function recuperarPassword(
+  referencia: string,
+  telefone: string,
+  novaPassword: string,
+): Promise<PortalFalha | { ok: true }> {
+  const { data, error } = await supabase.rpc('portal_recuperar', {
+    p_referencia: normalizarReferencia(referencia),
+    p_telefone: telefone.trim(),
+    p_nova_password: novaPassword,
+  })
+
+  if (error) throw new ErroPortal(mensagemDoErro(error))
+
+  const bruto = obj(data)
+  if (!bruto || bruto.ok !== true) {
+    return { ok: false, motivo: motivoDoBruto(bruto) }
+  }
+
+  return { ok: true }
 }

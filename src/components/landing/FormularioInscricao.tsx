@@ -6,6 +6,7 @@ import {
   TEXTO_RECIBO_MAX,
   validarAnexo,
 } from '../../lib/inscricaoOnline'
+import { PASSWORD_MIN } from '../../lib/portalPublico'
 import type { Turno } from '../../types/database'
 
 interface Props {
@@ -14,8 +15,8 @@ interface Props {
   /** Preço de tabela, antes de haver curso escolhido. */
   mensalidadeBase: number
   onTurnoChange?: (turno: Turno | null) => void
-  /** Leva o número acabado de receber para o portal de consulta. */
-  onConsultar?: (numero: string) => void
+  /** Leva a referência acabada de receber para o portal de consulta. */
+  onConsultar?: (referencia: string) => void
 }
 
 interface Escolha {
@@ -31,6 +32,8 @@ interface LinhaSucesso {
 }
 
 interface Sucesso {
+  /** Referência única do aluno (a mesma em todos os cursos). */
+  referencia: string
   linhas: LinhaSucesso[]
   avisos: string[]
   falhas: { curso: string; erro: string }[]
@@ -106,11 +109,12 @@ function CampoFicheiro({
 }
 
 /**
- * Formulário público: até três cursos, uma inscrição por curso.
+ * Formulário público: até três cursos, uma inscrição por curso e UMA conta.
  *
- * Cada curso escolhido cria a sua própria inscrição (número próprio, BI e
- * validação na secretaria). Se uma falhar, as outras ficam registadas — o
- * candidato vê exactamente o que entrou e o que ficou por fazer.
+ * Cada curso escolhido cria a sua própria inscrição, mas todas ficam ligadas à
+ * mesma conta: o candidato recebe uma única referência (ano + número) e a
+ * palavra-passe que escolhe aqui. Se uma inscrição falhar, as outras ficam
+ * registadas — o candidato vê o que entrou e o que ficou por fazer.
  */
 export default function FormularioInscricao({
   cursos,
@@ -124,6 +128,8 @@ export default function FormularioInscricao({
   const [telefone, setTelefone] = useState('')
   const [email, setEmail] = useState('')
   const [numeroBi, setNumeroBi] = useState('')
+  const [password, setPassword] = useState('')
+  const [password2, setPassword2] = useState('')
   const [escolhas, setEscolhas] = useState<Escolha[]>(() => [
     { cursoId: cursoInicial ?? '', turno: '' },
     vazia(),
@@ -184,6 +190,8 @@ export default function FormularioInscricao({
     setTelefone('')
     setEmail('')
     setNumeroBi('')
+    setPassword('')
+    setPassword2('')
     setEscolhas([vazia(), vazia(), vazia()])
     onTurnoChange?.(null)
     setBi(null)
@@ -237,6 +245,7 @@ export default function FormularioInscricao({
     }
 
     if (!bi) faltas.bi = true
+    if (password.length < PASSWORD_MIN) faltas.password = true
     setInvalidos(faltas)
 
     const nomes: string[] = []
@@ -245,9 +254,15 @@ export default function FormularioInscricao({
     if (faltas.curso0) nomes.push('o primeiro curso')
     if (Object.keys(faltas).some((k) => k.startsWith('turno'))) nomes.push('o turno de cada curso')
     if (faltas.bi) nomes.push('a foto do BI')
+    if (faltas.password) nomes.push(`a palavra-passe (mínimo ${PASSWORD_MIN} caracteres)`)
 
     if (nomes.length > 0) {
       setErro(`Falta preencher ${nomes.join(', ')}.`)
+      return
+    }
+
+    if (password !== password2) {
+      setErro('As duas palavras-passe não são iguais.')
       return
     }
 
@@ -256,11 +271,14 @@ export default function FormularioInscricao({
     const avisos: string[] = []
     const falhas: { curso: string; erro: string }[] = []
 
+    let referencia = ''
+
     try {
-      for (let i = 0; i < validas.length; i++) {
-        const { curso, turno } = validas[i]
-        try {
-          const resultado = await submeterInscricao(
+      // Os cursos são independentes: vão em paralelo, para o envio não somar
+      // três idas ao servidor em série (o servidor cria a conta uma só vez).
+      const resultados = await Promise.allSettled(
+        validas.map(({ curso, turno }, i) =>
+          submeterInscricao(
             {
               nomeCompleto: nome,
               telefone,
@@ -268,6 +286,7 @@ export default function FormularioInscricao({
               numeroBi,
               cursoId: curso.id,
               turno,
+              password,
             },
             {
               bi,
@@ -275,33 +294,40 @@ export default function FormularioInscricao({
               reciboFicheiro: i === 0 ? recibo : null,
               reciboTexto: i === 0 ? reciboTexto : '',
             },
-          )
-          linhas.push({
-            numero: resultado.numero,
-            curso: curso.nome,
-            turno,
-            mensalidade: curso.mensalidade ?? mensalidadeBase,
-          })
-          for (const a of resultado.avisos) {
-            if (!avisos.includes(a)) avisos.push(a)
-          }
-        } catch (err) {
+          ),
+        ),
+      )
+
+      resultados.forEach((resultado, i) => {
+        const { curso, turno } = validas[i]
+
+        if (resultado.status === 'rejected') {
+          const err = resultado.reason
           falhas.push({
             curso: curso.nome,
-            erro:
-              err instanceof ErroInscricao
-                ? err.message
-                : 'Não foi possível enviar esta inscrição.',
+            erro: err instanceof ErroInscricao ? err.message : 'Não foi possível enviar esta inscrição.',
           })
+          return
         }
-      }
+
+        referencia = referencia || resultado.value.referencia
+        linhas.push({
+          numero: resultado.value.numero,
+          curso: curso.nome,
+          turno,
+          mensalidade: curso.mensalidade ?? mensalidadeBase,
+        })
+        for (const a of resultado.value.avisos) {
+          if (!avisos.includes(a)) avisos.push(a)
+        }
+      })
 
       if (linhas.length === 0) {
         setErro(falhas[0]?.erro ?? 'Não foi possível enviar a inscrição agora. Tente outra vez.')
         return
       }
 
-      setSucesso({ linhas, avisos, falhas })
+      setSucesso({ referencia, linhas, avisos, falhas })
     } finally {
       setEnviando(false)
     }
@@ -313,9 +339,16 @@ export default function FormularioInscricao({
         <span className="lp-recibo-selo">
           {sucesso.linhas.length === 1 ? 'Inscrição registada' : `${sucesso.linhas.length} inscrições registadas`}
         </span>
+        <p className="lp-recibo-etiqueta">A sua referência</p>
+        <p className="lp-recibo-numero">{sucesso.referencia}</p>
+        <p className="lp-texto">
+          <b>Uma referência para todos os cursos.</b> Guarde-a e use-a com a palavra-passe que escolheu para
+          consultar o estado, os documentos e as notas.
+        </p>
+
         {sucesso.linhas.map((linha) => (
           <div key={linha.numero} className="lp-recibo-bloco">
-            <p className="lp-recibo-numero">{linha.numero}</p>
+            <p className="lp-recibo-curso">{linha.curso}</p>
             <ul className="lp-recibo-linhas">
               <li>
                 <span>Curso</span>
@@ -333,21 +366,20 @@ export default function FormularioInscricao({
           </div>
         ))}
         <p className="lp-texto">
-          Guarde {sucesso.linhas.length === 1 ? 'este número' : 'estes números'}. A secretaria confirma a vaga e diz
-          quando começam as aulas.
+          A secretaria confirma a vaga e diz quando começam as aulas.
         </p>
         <p className="lp-texto">
           <b>Estado:</b> pendente — aguarda confirmação dos documentos. Pode acompanhar aqui, a qualquer
           momento.
         </p>
 
-        {onConsultar && sucesso.linhas[0] && (
+        {onConsultar && sucesso.referencia && (
           <button
             type="button"
             className="lp-btn lp-btn--larga"
-            onClick={() => onConsultar(sucesso.linhas[0].numero)}
+            onClick={() => onConsultar(sucesso.referencia)}
           >
-            Consultar esta inscrição
+            Consultar a minha inscrição
           </button>
         )}
 
@@ -438,12 +470,42 @@ export default function FormularioInscricao({
             <p className="lp-ajuda">Se tiver o BI à mão. A foto do BI é que é obrigatória.</p>
           </div>
 
+          <div className="lp-campo">
+            <label htmlFor={`${base}-password`}>
+              Palavra-passe <span className="lp-obrigatorio">*</span>
+            </label>
+            <input
+              id={`${base}-password`}
+              className="lp-input"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="new-password"
+              aria-invalid={invalidos.password || undefined}
+            />
+            <p className="lp-ajuda">Da conta no portal. Mínimo {PASSWORD_MIN} caracteres.</p>
+          </div>
+
+          <div className="lp-campo">
+            <label htmlFor={`${base}-password2`}>
+              Repetir palavra-passe <span className="lp-obrigatorio">*</span>
+            </label>
+            <input
+              id={`${base}-password2`}
+              className="lp-input"
+              type="password"
+              value={password2}
+              onChange={(e) => setPassword2(e.target.value)}
+              autoComplete="new-password"
+            />
+          </div>
+
           <div className="lp-campo lp-campo--largo">
             <p className="lp-campo-legenda">
               Cursos <span className="lp-obrigatorio">*</span>
             </p>
             <p className="lp-ajuda" style={{ marginTop: 0, marginBottom: '10px' }}>
-              Pode escolher até três cursos. Cada um fica com a sua própria inscrição.
+              Pode escolher até três cursos. A referência e a palavra-passe são as mesmas para todos.
             </p>
 
             <div className="lp-escolhas">

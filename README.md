@@ -66,16 +66,29 @@ números. As migrations que definem a segurança e o modelo de papéis:
   cobranças, forma de pagamento dos certificados, vista
   `vw_movimentos_financeiros`, fecho do dia (`029`) e registo rápido de
   recebimentos com a RPC `registar_recebimento` (`030`).
-- `039` — portal público do candidato: RPC `portal_publico(número, BI ou
-  telemóvel)` com estado da inscrição, documentos recebidos/validados/em falta
-  e notas. A tabela `portal_tentativas` bloqueia 15 minutos depois de 5 falhas.
+- `039` — portal público do candidato: estado da inscrição, documentos
+  recebidos/validados/em falta e notas. A tabela `portal_tentativas` bloqueia
+  15 minutos depois de 5 falhas.
+- `040` — **uma referência por aluno**: `alunos_portal` guarda a conta (nome +
+  telemóvel), a referência numérica `AAAANNNN` e a palavra-passe (bcrypt).
+  `inscricoes.aluno_portal_id` liga os três cursos da mesma pessoa à mesma
+  conta. `submeter_inscricao_com_conta` é a RPC do site (chama a
+  `submeter_inscricao_publica` e acrescenta a conta), `portal_publico` passa a
+  pedir **referência + palavra-passe** e devolve todas as inscrições, e
+  `portal_recuperar` é o *Esqueceu a palavra-passe?*.
 
-### Portal do candidato (site público)
+### Portal do aluno (site público)
 
-O candidato consulta a inscrição em `/` → *A minha inscrição* com o número que
-recebeu (ou o número de estudante, já matriculado) mais o **BI ou o telemóvel**
-indicado na inscrição. O portal mostra o estado, a turma, que documentos faltam
-e as notas.
+O aluno consulta a inscrição em `/` → *A minha inscrição* com a **referência**
+que recebeu no fim da inscrição (ano + número, ex.: `20260001`) e a
+**palavra-passe** que definiu no formulário. Uma referência só, para todos os
+cursos que fizer: o portal mostra, curso a curso, o estado, a turma, que
+documentos faltam e as notas.
+
+*Esqueceu a palavra-passe?* — referência + o telemóvel da inscrição definem
+uma nova. O travão de 5 falhas/15 minutos vale para a consulta e para a
+recuperação, e uma palavra-passe já definida nunca é substituída por uma nova
+inscrição.
 
 As notas só ficam visíveis **depois de o formador fechar a pauta** desse item
 (`pautas.estado = 'fechada'`) — a mesma regra do portal dos formadores. A nota

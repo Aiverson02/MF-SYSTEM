@@ -44,6 +44,7 @@ const FICHEIROS = [
   '030_recebimentos_rapidos.sql',
   '031_landing_publica.sql',
   '039_portal_publico.sql',
+  '040_aluno_referencia_e_password.sql',
 ]
 
 // ---------------------------------------------------------------- ferramentas
@@ -1330,141 +1331,196 @@ await esperaErro(staff,
   /documentos_inscricao_conteudo_check/, '031: documento sem ficheiro nem texto é recusado')
 
 // ===========================================================================
-grupo('039 — portal público: estado, documentos e notas')
+// ===========================================================================
+grupo('040 — uma referência por aluno; consulta com palavra-passe')
 
 const cPortal = 'efefefef-0000-0000-0000-000000000005'
 const tC = '33330000-0000-0000-0000-000000000001'
-const iC = 'c1000000-0000-0000-0000-000000000001'
 const amC = 'ac000000-0000-0000-0000-000000000001'
+const avC1 = 'aa000000-0000-0000-0000-000000000001'
+const avC2 = 'aa000000-0000-0000-0000-000000000002'
+const ANO_REF = new Date().getFullYear()
 
 await db.exec(`
   insert into public.cursos (id, nome, codigo) values ('${cPortal}', 'Curso Portal', 'CP');
   insert into public.turmas (id, curso_id, nome_turma, turno, ano_lectivo, limite_vagas)
     values ('${tC}', '${cPortal}', 'P-Manhã', 'manha'::public.turno, 2027, 30);
-  insert into public.inscricoes
-    (id, numero_inscricao, nome_completo, numero_bi, data_nascimento, telefone_whatsapp,
-     curso_id, turno_pretendido, turma_id, estado)
-    values ('${iC}', 'INS-2027-000001', 'Candidato C', '1109C', '2006-05-05', '+258 84 999 0001',
-            '${cPortal}', 'manha'::public.turno, '${tC}', 'aprovado');
-  insert into public.alunos_matriculados (id, inscricao_id, numero_estudante, turma_id)
-    values ('${amC}', '${iC}', 'EST-2027-000001', '${tC}');
   insert into public.avaliacoes (id, curso_id, nome, tipo, peso, ordem) values
-    ('aa000000-0000-0000-0000-000000000001', '${cPortal}', 'Avaliação 1', 'avaliacao', 1, 1),
-    ('aa000000-0000-0000-0000-000000000002', '${cPortal}', 'Exame Final', 'exame', 2, 2);
+    ('${avC1}', '${cPortal}', 'Avaliação 1', 'avaliacao', 1, 1),
+    ('${avC2}', '${cPortal}', 'Exame Final', 'exame', 2, 2);
 `)
 
-const avC1 = 'aa000000-0000-0000-0000-000000000001'
-const avC2 = 'aa000000-0000-0000-0000-000000000002'
+/** Registo no site (sem sessão): devolve número, id e referência. */
+const registar = async (nome, bi, tel, curso, password) =>
+  (await como(null,
+    `select * from public.submeter_inscricao_com_conta($1::text, $2::text, null, null, null, $3::text, $4::uuid, 'manha'::public.turno, $5::text)`,
+    [nome, bi, tel, curso, password]))[0]
 
 /** A RPC devolve jsonb; em pglite pode chegar como objecto. */
-const portal = async (numero, ident) =>
-  (await como(null, `select public.portal_publico($1, $2) as r`, [numero, ident]))[0].r
+const portal = async (referencia, password) =>
+  (await como(null, `select public.portal_publico($1::text, $2::text) as r`, [referencia, password]))[0].r
 
-// Identidade: telemóvel formatado de outra maneira continua a valer.
-const pC = await portal('INS-2027-000001', '+258 849990001')
-verificar('039: consulta com telemóvel (formato diferente) encontra a inscrição',
-  pC?.ok === true && pC?.inscricao?.numero === 'INS-2027-000001', JSON.stringify(pC?.motivo))
-verificar('039: devolve nome, curso, turno, turma e estado',
-  pC?.inscricao?.nome === 'Candidato C' && pC?.inscricao?.curso === 'Curso Portal' &&
-  pC?.inscricao?.turno === 'manha' && pC?.inscricao?.turma?.nome === 'P-Manhã' &&
-  pC?.inscricao?.estado === 'aprovado')
-verificar('039: aluno matriculado traz o número de estudante',
-  pC?.aluno?.numero_estudante === 'EST-2027-000001')
+const recuperarPortal = async (referencia, telefone, nova) =>
+  (await como(null, `select public.portal_recuperar($1::text, $2::text, $3::text) as r`,
+    [referencia, telefone, nova]))[0].r
 
-// Pelo número de estudante e pelo BI, sem distinguir maiúsculas.
-const pEst = await portal('est-2027-000001', '1109c')
-verificar('039: número de estudante + BI também consulta',
-  pEst?.ok === true && pEst?.inscricao?.numero === 'INS-2027-000001')
+/** A ficha do curso do portal (a lista traz todas as inscrições da conta). */
+const fichaDe = (r, curso) => (r?.inscricoes ?? []).find((i) => i.curso === curso)
 
-// Inscrição sem BI (opcional desde a 024): o telemóvel sozinho identifica.
-const iSemBi = 'c2000000-0000-0000-0000-000000000002'
-await db.exec(`
-  insert into public.inscricoes
-    (id, numero_inscricao, nome_completo, numero_bi, data_nascimento, telefone_whatsapp,
-     curso_id, turno_pretendido, estado)
-    values ('${iSemBi}', 'INS-2027-000002', 'Candidato Sem BI', null, null, '84 111 2222',
-            '${cPortal}', 'tarde'::public.turno, 'pendente');
-`)
+// --- Uma conta, uma referência ---------------------------------------------
+const rC1 = await registar('Candidato C', '1109C', '+258 84 999 0001', cPortal, 'segredo123')
+verificar('040: a inscrição devolve uma referência de ano + 4 dígitos',
+  new RegExp(`^${ANO_REF}\\d{4}$`).test(rC1?.referencia ?? ''), String(rC1?.referencia))
 
-const pSemBi = await portal('INS-2027-000002', '841112222')
-verificar('039: inscrição sem BI consulta-se só pelo telemóvel',
-  pSemBi?.ok === true && pSemBi?.inscricao?.numero === 'INS-2027-000002' &&
-  pSemBi?.inscricao?.nome === 'Candidato Sem BI' && pSemBi?.inscricao?.estado === 'pendente',
-  JSON.stringify(pSemBi?.motivo))
-verificar('039: sem BI, a inscrição responde sem notas (ainda não matriculado)',
-  pSemBi?.aluno === null && pSemBi?.notas === null, JSON.stringify(pSemBi?.notas))
+const rC2 = await registar('Candidato C', '1109C', '849990001', cB, 'segredo123')
+verificar('040: o segundo curso usa a MESMA referência (telemóvel noutro formato)',
+  rC2?.referencia === rC1?.referencia && !!rC2?.inscricao_id,
+  `${rC1?.referencia} / ${rC2?.referencia}`)
+verificar('040: duas inscrições, duas linhas, uma só conta',
+  (await db.query(`select count(*)::int as n from public.alunos_portal where telefone = '849990001'`)).rows[0].n === 1 &&
+    (await db.query(`select count(distinct aluno_portal_id)::int as n from public.inscricoes where aluno_portal_id is not null and telefone_whatsapp in ('+258 84 999 0001', '849990001')`)).rows[0].n === 1)
 
-// O telemóvel tem de casar: sem BI não há segundo factor alternativo.
-const pSemBiErrado = await portal('INS-2027-000002', '849999999')
-verificar('039: sem BI, outro telemóvel devolve nao_encontrado',
-  pSemBiErrado?.ok === false && pSemBiErrado?.motivo === 'nao_encontrado')
+const rD = await registar('Candidato D', null, '84 777 0002', cA, 'outrapass')
+verificar('040: outro aluno recebe a referência seguinte',
+  Number(rD?.referencia?.slice(4)) === Number(rC1?.referencia?.slice(4)) + 1 && /^\d+$/.test(rD?.referencia ?? ''),
+  `${rC1?.referencia} → ${rD?.referencia}`)
 
-// Segundo factor errado: não revela nada.
-const pErrado = await portal('INS-2027-000001', '9999X')
-verificar('039: BI/telemóvel errado devolve nao_encontrado',
-  pErrado?.ok === false && pErrado?.motivo === 'nao_encontrado')
+const rCurta = await registar('Candidato Curta', null, '84 555 0003', cB, '123')
+verificar('040: palavra-passe com menos de 6 caracteres é recusada', rCurta?.inscricao_id === null)
 
-const pSemDados = await portal('', '')
-verificar('039: sem número nem identificador devolve dados',
-  pSemDados?.ok === false && pSemDados?.motivo === 'dados')
+// --- Consulta com referência + palavra-passe --------------------------------
+const pErrada = await portal(rC1.referencia, 'errada123')
+verificar('040: palavra-passe errada devolve nao_encontrado',
+  pErrada?.ok === false && pErrada?.motivo === 'nao_encontrado', JSON.stringify(pErrada))
 
-// Documentos: lista sem URLs.
-verificar('039: inscrição sem documentos devolve lista vazia',
-  Array.isArray(pC?.documentos) && pC.documentos.length === 0)
+const pOutro = await portal(rC1.referencia, 'outrapass')
+verificar('040: a palavra-passe de outro aluno não abre esta conta',
+  pOutro?.ok === false && pOutro?.motivo === 'nao_encontrado')
+
+const pC = await portal(rC1.referencia, 'segredo123')
+verificar('040: a consulta certa devolve todas as inscrições da conta',
+  pC?.ok === true && pC?.inscricoes?.length === 2, JSON.stringify(pC?.inscricoes?.length))
+verificar('040: devolve referência, nome e telemóvel normalizado',
+  pC?.aluno?.referencia === rC1?.referencia && pC?.aluno?.nome === 'Candidato C' &&
+    pC?.aluno?.telefone === '849990001', JSON.stringify(pC?.aluno))
+verificar('040: cada inscrição traz curso, turno e estado',
+  fichaDe(pC, 'Curso Portal')?.curso === 'Curso Portal' &&
+    fichaDe(pC, 'Curso Portal')?.turno === 'manha' &&
+    fichaDe(pC, 'Curso Portal')?.estado === 'pendente' &&
+    fichaDe(pC, 'Curso B')?.estado === 'pendente', JSON.stringify(fichaDe(pC, 'Curso Portal')?.estado))
+verificar('040: inscrição sem documentos devolve lista vazia',
+  Array.isArray(fichaDe(pC, 'Curso Portal')?.documentos) && fichaDe(pC, 'Curso Portal').documentos.length === 0)
+verificar('040: sem matrícula não há notas',
+  fichaDe(pC, 'Curso Portal')?.aluno === null && fichaDe(pC, 'Curso Portal')?.notas === null)
+
+const pSemPass = await portal(rC1.referencia, '')
+verificar('040: sem palavra-passe devolve dados',
+  pSemPass?.ok === false && pSemPass?.motivo === 'dados')
+
+// --- Esqueceu a palavra-passe? ---------------------------------------------
+const recErrada = await recuperarPortal(rC1.referencia, '840000000', 'novapass1')
+verificar('040: recuperação com telemóvel errado é recusada',
+  recErrada?.ok === false && recErrada?.motivo === 'nao_encontrado', JSON.stringify(recErrada))
+
+const recOk = await recuperarPortal(rC1.referencia, '+258 84 999 0001', 'novapass1')
+verificar('040: recuperação com referência + telemóvel define a nova palavra-passe', recOk?.ok === true,
+  JSON.stringify(recOk))
+
+const pAntiga = await portal(rC1.referencia, 'segredo123')
+verificar('040: a palavra-passe antiga deixa de servir',
+  pAntiga?.ok === false && pAntiga?.motivo === 'nao_encontrado')
+const pNova = await portal(rC1.referencia, 'novapass1')
+verificar('040: a palavra-passe nova entra', pNova?.ok === true)
+
+const recCurta = await recuperarPortal(rC1.referencia, '849990001', '123')
+verificar('040: recuperação com palavra-passe curta é recusada',
+  recCurta?.ok === false && recCurta?.motivo === 'dados')
+
+// --- Documentos e notas da inscrição ---------------------------------------
+await db.exec(`update public.inscricoes set turma_id = '${tC}' where id = '${rC1.inscricao_id}'`)
 
 await como(staff, `
   insert into public.documentos_inscricao (inscricao_id, tipo_documento, url_ficheiro, estado_validacao)
-    values ('${iC}', 'bi', '${iC}/bi-1.jpg', true)
+    values ('${rC1.inscricao_id}', 'bi', '${rC1.inscricao_id}/bi-1.jpg', true)
 `)
-const pDocs = await portal('INS-2027-000001', '849990001')
-verificar('039: documento validado aparece como validado, sem URL',
-  pDocs?.documentos?.length === 1 && pDocs.documentos[0].tipo === 'bi' &&
-  pDocs.documentos[0].validado === true &&
-  !JSON.stringify(pDocs.documentos).includes('bi-1.jpg'), JSON.stringify(pDocs?.documentos))
+const pDocs = await portal(rC1.referencia, 'novapass1')
+verificar('040: documento validado aparece como validado, sem URL',
+  fichaDe(pDocs, 'Curso Portal')?.documentos?.length === 1 &&
+    fichaDe(pDocs, 'Curso Portal').documentos[0].tipo === 'bi' &&
+    fichaDe(pDocs, 'Curso Portal').documentos[0].validado === true &&
+    !JSON.stringify(pDocs?.inscricoes).includes('bi-1.jpg'),
+  JSON.stringify(fichaDe(pDocs, 'Curso Portal')?.documentos))
 
-// Notas: pauta aberta esconde; fechada publica.
 await db.exec(`
+  insert into public.alunos_matriculados (id, inscricao_id, numero_estudante, turma_id)
+    values ('${amC}', '${rC1.inscricao_id}', 'EST-2027-000001', '${tC}');
   insert into public.pautas (turma_id, avaliacao_id, estado) values
     ('${tC}', '${avC1}', 'aberta'), ('${tC}', '${avC2}', 'aberta');
   insert into public.notas (aluno_id, avaliacao_id, nota) values
     ('${amC}', '${avC1}', 15), ('${amC}', '${avC2}', 10);
 `)
-const pAberto = await portal('INS-2027-000001', '1109C')
-verificar('039: pauta aberta não publica notas nem nota final',
-  pAberto?.notas?.liberadas?.length === 0 && pAberto?.notas?.resumo === null &&
-  pAberto?.notas?.pendentes === 2, JSON.stringify(pAberto?.notas))
+
+const pAberto = await portal(rC1.referencia, 'novapass1')
+verificar('040: aluno matriculado traz o número de estudante',
+  fichaDe(pAberto, 'Curso Portal')?.aluno?.numero_estudante === 'EST-2027-000001')
+verificar('040: pauta aberta não publica notas nem nota final',
+  fichaDe(pAberto, 'Curso Portal')?.notas?.liberadas?.length === 0 &&
+    fichaDe(pAberto, 'Curso Portal')?.notas?.resumo === null &&
+    fichaDe(pAberto, 'Curso Portal')?.notas?.pendentes === 2,
+  JSON.stringify(fichaDe(pAberto, 'Curso Portal')?.notas))
 
 await como(staff, `
   update public.pautas set estado = 'fechada', fechada_em = now()
    where turma_id = '${tC}' and avaliacao_id = '${avC1}'
 `)
-const pParcial = await portal('INS-2027-000001', '1109C')
-verificar('039: pauta fechada publica só esse item',
-  pParcial?.notas?.liberadas?.length === 1 &&
-  pParcial?.notas?.liberadas[0].item === 'Avaliação 1' &&
-  Number(pParcial.notas.liberadas[0].nota) === 15 &&
-  pParcial?.notas?.pendentes === 1 && pParcial?.notas?.resumo === null,
-  JSON.stringify(pParcial?.notas))
+const pParcial = await portal(rC1.referencia, 'novapass1')
+verificar('040: pauta fechada publica só esse item',
+  fichaDe(pParcial, 'Curso Portal')?.notas?.liberadas?.length === 1 &&
+    fichaDe(pParcial, 'Curso Portal').notas.liberadas[0].item === 'Avaliação 1' &&
+    Number(fichaDe(pParcial, 'Curso Portal').notas.liberadas[0].nota) === 15 &&
+    fichaDe(pParcial, 'Curso Portal')?.notas?.pendentes === 1 &&
+    fichaDe(pParcial, 'Curso Portal')?.notas?.resumo === null,
+  JSON.stringify(fichaDe(pParcial, 'Curso Portal')?.notas))
 
 await como(staff, `
   update public.pautas set estado = 'fechada', fechada_em = now()
    where turma_id = '${tC}' and avaliacao_id = '${avC2}'
 `)
-const pFinal = await portal('INS-2027-000001', '1109C')
-verificar('039: tudo fechado publica a nota final da vista',
-  pFinal?.notas?.liberadas?.length === 2 && pFinal?.notas?.pendentes === 0 &&
-  Number(pFinal?.notas?.resumo?.final) === 11.67 && pFinal?.notas?.resumo?.aprovado === true,
-  JSON.stringify(pFinal?.notas?.resumo))
+const pFinal = await portal(rC1.referencia, 'novapass1')
+verificar('040: tudo fechado publica a nota final da vista',
+  fichaDe(pFinal, 'Curso Portal')?.notas?.liberadas?.length === 2 &&
+    fichaDe(pFinal, 'Curso Portal')?.notas?.pendentes === 0 &&
+    Number(fichaDe(pFinal, 'Curso Portal')?.notas?.resumo?.final) === 11.67 &&
+    fichaDe(pFinal, 'Curso Portal')?.notas?.resumo?.aprovado === true,
+  JSON.stringify(fichaDe(pFinal, 'Curso Portal')?.notas?.resumo))
 
-// Travão a tentativas: 5 falhas bloqueiam, mesmo com os dados certos depois.
-for (let i = 0; i < 5; i++) await portal('INS-2027-000001', '0000-ERRADO')
-const pBloqueado = await portal('INS-2027-000001', '1109C')
-verificar('039: 5 falhas seguidas bloqueiam a consulta',
+// O outro curso da mesma conta não herda as notas deste.
+verificar('040: as notas ficam no curso a que pertencem',
+  fichaDe(pFinal, 'Curso B')?.notas === null)
+
+// --- Travão a tentativas ----------------------------------------------------
+for (let i = 0; i < 5; i++) await portal(rD.referencia, '0000-ERRADO')
+const pBloqueado = await portal(rD.referencia, 'outrapass')
+verificar('040: 5 falhas seguidas bloqueiam a consulta',
   pBloqueado?.ok === false && pBloqueado?.motivo === 'bloqueado', JSON.stringify(pBloqueado))
-const privTentativas = (await db.query(
-  `select has_table_privilege('anon', 'public.portal_tentativas', 'SELECT') as pode`,
-)).rows[0].pode
-verificar('039: anon não tem privilégio nenhum em portal_tentativas', privTentativas === false)
+const recBloqueada = await recuperarPortal(rD.referencia, '847770002', 'outrapass2')
+verificar('040: o bloqueio também trava a recuperação',
+  recBloqueada?.ok === false && recBloqueada?.motivo === 'bloqueado')
+
+// --- Superfície fechada -----------------------------------------------------
+verificar('040: anon não tem privilégio em alunos_portal',
+  (await db.query(`select has_table_privilege('anon', 'public.alunos_portal', 'SELECT') as pode`)).rows[0].pode === false)
+verificar('040: ficha_portal_inscricao não é chamável pela API',
+  (await db.query(`select has_function_privilege('anon', 'public.ficha_portal_inscricao(uuid)', 'EXECUTE') as ok`)).rows[0].ok === false)
+verificar('040: portal_registar_falha não é chamável pela API',
+  (await db.query(`select has_function_privilege('authenticated', 'public.portal_registar_falha(text)', 'EXECUTE') as ok`)).rows[0].ok === false)
+const grantsPortal = (await db.query(`
+  select has_function_privilege('anon', 'public.portal_publico(text,text)', 'EXECUTE') as consulta,
+         has_function_privilege('anon', 'public.portal_recuperar(text,text,text)', 'EXECUTE') as recuperar
+`)).rows[0]
+verificar('040: portal_publico e portal_recuperar são executáveis por anon',
+  grantsPortal.consulta === true && grantsPortal.recuperar === true, JSON.stringify(grantsPortal))
+
 
 // ===========================================================================
 console.log(falhas === 0 ? `\n${total} verificações passaram.` : `\n${falhas} de ${total} verificações FALHARAM.`)

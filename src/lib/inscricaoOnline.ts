@@ -26,6 +26,8 @@ export interface DadosInscricao {
   numeroBi: string
   cursoId: string
   turno: Turno
+  /** Palavra-passe da conta do aluno no portal (vazia = sem palavra-passe). */
+  password?: string
 }
 
 export interface AnexosInscricao {
@@ -37,6 +39,8 @@ export interface AnexosInscricao {
 export interface ResultadoInscricao {
   numero: string
   id: string
+  /** Referência única do aluno (ano + número), igual em todos os cursos. */
+  referencia: string
   /** Anexos que não chegaram (texto pronto a mostrar). */
   avisos: string[]
 }
@@ -64,6 +68,54 @@ export function validarAnexo(file: File | null): string | null {
   return null
 }
 
+// --- Compressão das fotos antes do upload -----------------------------------
+// Uma foto do telemóvel tem 3–5 MB; a 1600 px e 75% de qualidade fica com
+// algumas centenas de KB e é o que a secretaria precisa para ler o BI. Sem
+// isto, o envio de três cursos esperava pela subida de 3 fotos originais.
+const LADO_MAXIMO = 1600
+const PESO_QUE_JA_SERVE = 600 * 1024
+
+async function carregarImagem(file: File): Promise<{ fonte: CanvasImageSource; largura: number; altura: number }> {
+  if (typeof createImageBitmap === 'function') {
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+    return { fonte: bitmap, largura: bitmap.width, altura: bitmap.height }
+  }
+
+  const url = URL.createObjectURL(file)
+  const img = new Image()
+  img.src = url
+  await img.decode()
+  return { fonte: img, largura: img.naturalWidth, altura: img.naturalHeight }
+}
+
+/**
+ * Reduz a foto antes de a enviar. PDFs e ficheiros já pequenos passam intactos;
+ * qualquer falha devolve o original — nunca se perde um documento por causa da
+ * compressão.
+ */
+export async function comprimirImagem(file: File): Promise<File> {
+  if (!file.type.startsWith('image/') || file.size <= PESO_QUE_JA_SERVE) return file
+
+  try {
+    const { fonte, largura, altura } = await carregarImagem(file)
+    const escala = Math.min(1, LADO_MAXIMO / Math.max(largura, altura))
+    const destino = document.createElement('canvas')
+    destino.width = Math.max(1, Math.round(largura * escala))
+    destino.height = Math.max(1, Math.round(altura * escala))
+    const contexto = destino.getContext('2d')
+    if (!contexto) return file
+    contexto.drawImage(fonte, 0, 0, destino.width, destino.height)
+
+    const blob = await new Promise<Blob | null>((pronto) => destino.toBlob(pronto, 'image/jpeg', 0.75))
+    if (!blob || blob.size >= file.size) return file
+
+    const nome = `${file.name.replace(/\.[^.]+$/, '') || 'foto'}.jpg`
+    return new File([blob], nome, { type: 'image/jpeg' })
+  } catch {
+    return file
+  }
+}
+
 function semLigacao(): boolean {
   return typeof navigator !== 'undefined' && navigator.onLine === false
 }
@@ -87,7 +139,9 @@ export async function submeterInscricao(
     throw new ErroInscricao('Sem ligação à internet. Ligue-se e tente outra vez — nada foi enviado.')
   }
 
-  const { data, error } = await supabase.rpc('submeter_inscricao_publica', {
+  // `submeter_inscricao_com_conta` (040) chama a RPC de sempre e acrescenta a
+  // conta do aluno: é daqui que sai a referência única da pessoa.
+  const { data, error } = await supabase.rpc('submeter_inscricao_com_conta', {
     p_nome_completo: dados.nomeCompleto.trim(),
     p_numero_bi: dados.numeroBi.trim() ? dados.numeroBi.trim().toUpperCase() : null,
     p_data_nascimento: null,
@@ -96,10 +150,13 @@ export async function submeterInscricao(
     p_telefone_whatsapp: dados.telefone.trim(),
     p_curso_id: dados.cursoId,
     p_turno_pretendido: dados.turno,
+    p_password: dados.password?.trim() ? dados.password : null,
   })
 
-  const linha = (data as { numero_inscricao: string | null; inscricao_id: string | null }[] | null)?.[0]
-  if (error || !linha?.inscricao_id || !linha.numero_inscricao) {
+  const linha = (
+    data as { numero_inscricao: string | null; inscricao_id: string | null; referencia: string | null }[] | null
+  )?.[0]
+  if (error || !linha?.inscricao_id || !linha.numero_inscricao || !linha.referencia) {
     throw new ErroInscricao(
       mensagemDoErro(error, 'Não foi possível enviar a inscrição. Confirme os dados e o curso escolhido.'),
     )
@@ -109,9 +166,10 @@ export async function submeterInscricao(
   const marca = Date.now()
 
   const enviar = async (file: File, prefixo: string, tipo: 'bi' | 'comprovativo_pagamento', rotulo: string) => {
-    const caminho = `${linha.inscricao_id}/${prefixo}-${marca}.${extensao(file)}`
-    const { error: erroUpload } = await supabase.storage.from(BUCKET).upload(caminho, file, {
-      contentType: file.type,
+    const ficheiro = await comprimirImagem(file)
+    const caminho = `${linha.inscricao_id}/${prefixo}-${marca}.${extensao(ficheiro)}`
+    const { error: erroUpload } = await supabase.storage.from(BUCKET).upload(caminho, ficheiro, {
+      contentType: ficheiro.type,
       upsert: false,
     })
     if (erroUpload) {
@@ -141,5 +199,5 @@ export async function submeterInscricao(
     if (erroTexto) avisos.push('A nota do pagamento não ficou registada — repita-a na secretaria.')
   }
 
-  return { numero: linha.numero_inscricao, id: linha.inscricao_id, avisos }
+  return { numero: linha.numero_inscricao, id: linha.inscricao_id, referencia: linha.referencia, avisos }
 }

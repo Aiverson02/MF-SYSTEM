@@ -908,6 +908,17 @@ textarea.lp-input {
   font-size: 0.86rem;
 }
 
+.lp-portal-sucesso {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--lp-verde);
+  background: rgba(14, 91, 69, 0.08);
+  color: var(--lp-verde-fundo);
+  font-size: 0.86rem;
+}
+
 .lp-form-rodape {
   margin: 16px 0 0;
   font-size: 0.74rem;
@@ -935,12 +946,27 @@ textarea.lp-input {
   transform: rotate(-1.5deg);
 }
 
-.lp-recibo-numero {
-  margin: 18px 0 4px;
+.lp-recibo-etiqueta {
+  margin: 18px 0 0;
   font-family: 'IBM Plex Mono', monospace;
-  font-size: clamp(1.6rem, 4vw, 2.1rem);
+  font-size: 0.64rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--lp-verde);
+}
+
+.lp-recibo-numero {
+  margin: 2px 0 8px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: clamp(1.9rem, 5vw, 2.4rem);
   letter-spacing: 0.02em;
   line-height: 1.1;
+}
+
+.lp-recibo-curso {
+  margin: 0 0 2px;
+  font-weight: 600;
+  font-size: 0.98rem;
 }
 
 .lp-recibo-linhas {
@@ -1096,6 +1122,18 @@ textarea.lp-input {
     display: none;
   }
 
+  .lp-topo-in {
+    gap: 12px;
+  }
+
+  /* Marca em cima, acções numa linha própria: o CTA e o link da consulta
+     continuam ao alcance do polegar. */
+  .lp-topo-accao {
+    width: 100%;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
   .lp-topo-accao .lp-selo {
     display: none;
   }
@@ -1246,6 +1284,59 @@ textarea.lp-input {
   font-weight: 700;
   font-size: 1.15rem;
   line-height: 1.2;
+}
+
+.lp-portal-identidade {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding-bottom: 14px;
+  border-bottom: 1.5px solid var(--lp-tinta);
+}
+
+.lp-portal-contagem {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--lp-tinta-fantasma);
+}
+
+.lp-ficha-curso {
+  margin: 0;
+  font-family: 'Archivo', 'IBM Plex Sans', sans-serif;
+  font-weight: 700;
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+.lp-ficha-meta {
+  margin: 4px 0 0;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  color: var(--lp-tinta-fantasma);
+}
+
+.lp-portal-form-titulo {
+  margin: 0;
+  font-family: 'Archivo', 'IBM Plex Sans', sans-serif;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.lp-portal-ligacao {
+  justify-self: start;
+  padding: 2px 0;
+  border: 0;
+  border-bottom: 1px solid currentColor;
+  background: none;
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 0.82rem;
+  color: var(--lp-verde);
+  cursor: pointer;
 }
 
 .lp-estado {
@@ -1484,9 +1575,48 @@ textarea.lp-input {
   .lp-boletim {
     grid-template-columns: minmax(0, 1fr);
   }
+}
 
-  .lp-topo-link {
-    display: none;
+@media (max-width: 620px) {
+  /* iOS amplia a página ao focar um campo com menos de 16px. */
+  .lp-input {
+    font-size: 16px;
+  }
+
+  .lp-portal-form,
+  .lp-ficha,
+  .lp-recibo {
+    padding: 18px 16px;
+  }
+
+  /* Rótulo e estado longos não cabem lado a lado: empilham. */
+  .lp-doc {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+
+  .lp-doc-estado {
+    white-space: normal;
+  }
+
+  .lp-ficha-linhas > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .lp-ficha-linhas dd {
+    text-align: left;
+  }
+
+  .lp-notas th,
+  .lp-notas td {
+    padding: 8px 0;
+    font-size: 0.84rem;
+  }
+
+  .lp-boletim > div {
+    padding: 10px 12px;
   }
 }
 

@@ -317,7 +317,7 @@ export default function Landing() {
                 <h2 className="lp-h2">Inscreva-se agora.</h2>
               </div>
               <p className="lp-sec-nota">
-                Preencha os dados, anexe o BI e envie. Recebe um número de inscrição no fim.
+                Preencha os dados, anexe o BI e envie. Recebe uma referência única no fim.
               </p>
             </div>
 
@@ -357,12 +357,12 @@ export default function Landing() {
                 <h2 className="lp-h2">Estado, documentos e notas.</h2>
               </div>
               <p className="lp-sec-nota">
-                Para quem já se inscreveu: o número que recebeu no fim da inscrição e o BI ou o WhatsApp que
-                indicou. Nada de senhas.
+                Para quem já se inscreveu: a referência que recebeu no fim da inscrição e a palavra-passe que
+                escolheu. Uma referência só, para todos os cursos.
               </p>
             </div>
 
-            <ConsultarInscricao numeroInicial={numeroConsulta} />
+            <ConsultarInscricao referenciaInicial={numeroConsulta} />
           </div>
         </section>
 
@@ -386,8 +386,8 @@ export default function Landing() {
               <details className="lp-pergunta">
                 <summary>Posso inscrever-me em mais de um curso?</summary>
                 <p>
-                  Sim, até 3 cursos em simultâneo. Cada curso é uma inscrição separada, com o seu próprio
-                  número; a secretaria valida os documentos de cada uma.
+                  Sim, até 3 cursos em simultâneo. Cada curso é uma inscrição separada, mas a referência é uma só
+                  — a mesma para os três — e a secretaria valida os documentos de cada uma.
                 </p>
               </details>
               <details className="lp-pergunta">
