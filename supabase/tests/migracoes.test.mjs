@@ -46,6 +46,8 @@ const FICHEIROS = [
   '039_portal_publico.sql',
   '040_aluno_referencia_e_password.sql',
   '041_nome_normalizado_aluno.sql',
+  '042_nome_normalizado_inscricao_publica.sql',
+  '043_nome_normalizado_inscricao_publica_sem_edicoes.sql',
 ]
 
 // ---------------------------------------------------------------- ferramentas
@@ -1411,6 +1413,33 @@ try {
   duplicadoRecusado = /ux_alunos_portal_identidade/.test(e.message ?? '')
 }
 verificar('040: a base recusa duas contas com o mesmo nome normalizado', duplicadoRecusado)
+
+// --- Duplicado e limite de 3 cursos também pela forma normalizada -----------
+const rF1 = await registar('Maria Sousa', null, '84 999 0011', cA, 'mesmapass')
+await esperaErro(null,
+  `select * from public.submeter_inscricao_publica('  maria   SOUSA ', null, null, null, null, '84 999 0011', '${cA}'::uuid, 'manha'::public.turno)`,
+  /Já existe uma inscrição activa/, '040: "Maria Sousa" repetida noutra grafia é duplicado')
+verificar('040: a grafia diferente não criou segunda inscrição',
+  (await db.query(`select count(*)::int as n from public.inscricoes where telefone_whatsapp = '84 999 0011'`)).rows[0].n === 1,
+  `inscrição aceite: ${rF1?.numero_inscricao}`)
+
+const rG1 = await registar('Ana Costa', null, '84 999 0012', cA, 'mesmapass')
+const rG2 = await registar('ANA COSTA', null, '84 999 0012', cB, 'mesmapass')
+const rG3 = await registar('ana  costa', null, '84 999 0012', cPortal, 'mesmapass')
+verificar('040: três grafias contam como o mesmo aluno em três cursos',
+  !!rG1?.inscricao_id && !!rG2?.inscricao_id && !!rG3?.inscricao_id &&
+    rG2.referencia === rG1.referencia && rG3.referencia === rG1.referencia,
+  `${rG1?.referencia} / ${rG2?.referencia} / ${rG3?.referencia}`)
+await esperaErro(null,
+  `select * from public.submeter_inscricao_publica('Ana Costa', null, null, null, null, '84 999 0012', '${cA}'::uuid, 'manha'::public.turno)`,
+  /Limite de inscrições atingido/, '040: o quarto curso do mesmo aluno (grafia variante) bate no limite')
+verificar('040: o quarto pedido não entrou',
+  (await db.query(`select count(*)::int as n from public.inscricoes where telefone_whatsapp = '84 999 0012'`)).rows[0].n === 3)
+
+// Um nome diferente no mesmo telemóvel continua a ser outra pessoa (irmãos).
+const rH = await registar('Rui Costa', null, '84 999 0012', cA, 'mesmapass')
+verificar('040: nome diferente no mesmo telemóvel é outro aluno',
+  !!rH?.inscricao_id && rH.referencia !== rG1?.referencia, String(rH?.referencia))
 
 // --- Consulta com referência + palavra-passe --------------------------------
 const pErrada = await portal(rC1.referencia, 'errada123')

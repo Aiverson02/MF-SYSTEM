@@ -80,6 +80,9 @@ números. As migrations que definem a segurança e o modelo de papéis:
   (`normalizar_nome_aluno`: sem acentos, em maiúsculas e com um só espaço),
   tanto na procura da conta como no índice único. "João Silva", "Joao Silva" e
   "  JOÃO   SILVA " são a mesma pessoa e recebem a mesma referência.
+- `042`/`043` — as verificações de **duplicado** e do **limite de 3 cursos**
+  de `submeter_inscricao_publica` comparam o nome pela mesma forma normalizada
+  (042 para bases com edições, 043 para o banco de ensaio sem `edicoes`).
 
 ### Portal do aluno (site público)
 
