@@ -24,6 +24,10 @@ export interface DadosInscricao {
   telefone: string
   email: string
   numeroBi: string
+  /** Data de nascimento em 'AAAA-MM-DD'. */
+  dataNascimento: string
+  /** 'F' | 'M' | 'Outro'. */
+  genero: string
   cursoId: string
   turno: Turno
   /** Palavra-passe da conta do aluno no portal (vazia = sem palavra-passe). */
@@ -147,8 +151,8 @@ export async function submeterInscricao(
   const { data, error } = await supabase.rpc('submeter_inscricao_com_conta', {
     p_nome_completo: dados.nomeCompleto.trim(),
     p_numero_bi: dados.numeroBi.trim() ? dados.numeroBi.trim().toUpperCase() : null,
-    p_data_nascimento: null,
-    p_genero: null,
+    p_data_nascimento: dados.dataNascimento.trim() || null,
+    p_genero: dados.genero.trim() || null,
     p_email: dados.email.trim() || null,
     p_telefone_whatsapp: dados.telefone.trim(),
     p_curso_id: dados.cursoId,

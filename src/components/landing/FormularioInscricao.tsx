@@ -128,6 +128,8 @@ export default function FormularioInscricao({
   const [telefone, setTelefone] = useState('')
   const [email, setEmail] = useState('')
   const [numeroBi, setNumeroBi] = useState('')
+  const [dataNascimento, setDataNascimento] = useState('')
+  const [genero, setGenero] = useState('')
   const [password, setPassword] = useState('')
   const [password2, setPassword2] = useState('')
   const [escolhas, setEscolhas] = useState<Escolha[]>(() => [
@@ -144,6 +146,8 @@ export default function FormularioInscricao({
   const [enviando, setEnviando] = useState(false)
   const [sucesso, setSucesso] = useState<Sucesso | null>(null)
 
+  // Limite do calendário: hoje (ninguém nasce amanhã).
+  const hoje = new Date().toISOString().slice(0, 10)
   const cursoDe = (id: string) => cursos.find((c) => c.id === id) ?? null
   const preenchidas = escolhas.filter((e) => e.cursoId)
   const mensalidade = preenchidas.reduce((soma, e) => soma + (cursoDe(e.cursoId)?.mensalidade ?? mensalidadeBase), 0)
@@ -191,6 +195,8 @@ export default function FormularioInscricao({
     setTelefone('')
     setEmail('')
     setNumeroBi('')
+    setDataNascimento('')
+    setGenero('')
     setPassword('')
     setPassword2('')
     setEscolhas([vazia(), vazia(), vazia()])
@@ -230,6 +236,8 @@ export default function FormularioInscricao({
     const faltas: Record<string, boolean> = {}
     if (!nome.trim()) faltas.nome = true
     if (!telefone.trim()) faltas.telefone = true
+    if (!dataNascimento) faltas.dataNascimento = true
+    if (!genero) faltas.genero = true
 
     // Primeiro curso é obrigatório; os restantes são opcionais mas, se
     // escolhidos, precisam de turno.
@@ -256,6 +264,8 @@ export default function FormularioInscricao({
     const nomes: string[] = []
     if (faltas.nome) nomes.push('o nome completo')
     if (faltas.telefone) nomes.push('o WhatsApp')
+    if (faltas.dataNascimento) nomes.push('a data de nascimento')
+    if (faltas.genero) nomes.push('o género')
     if (faltas.curso0) nomes.push('o primeiro curso')
     if (Object.keys(faltas).some((k) => k.startsWith('turno'))) nomes.push('o turno de cada curso')
     if (faltas.bi || faltas.biVerso) nomes.push('as fotos da frente e do verso do BI')
@@ -263,6 +273,11 @@ export default function FormularioInscricao({
 
     if (nomes.length > 0) {
       setErro(`Falta preencher ${nomes.join(', ')}.`)
+      return
+    }
+
+    if (dataNascimento > hoje || dataNascimento < '1900-01-01') {
+      setErro('A data de nascimento não pode estar no futuro. Confirme o dia, o mês e o ano.')
       return
     }
 
@@ -289,6 +304,8 @@ export default function FormularioInscricao({
               telefone,
               email,
               numeroBi,
+              dataNascimento,
+              genero,
               cursoId: curso.id,
               turno,
               password,
@@ -474,6 +491,41 @@ export default function FormularioInscricao({
               placeholder="opcional"
             />
             <p className="lp-ajuda">Se tiver o BI à mão. A foto do BI é que é obrigatória.</p>
+          </div>
+
+          <div className="lp-campo">
+            <label htmlFor={`${base}-nascimento`}>
+              Data de nascimento <span className="lp-obrigatorio">*</span>
+            </label>
+            <input
+              id={`${base}-nascimento`}
+              className="lp-input"
+              type="date"
+              value={dataNascimento}
+              onChange={(e) => setDataNascimento(e.target.value)}
+              min="1900-01-01"
+              max={hoje}
+              autoComplete="bday"
+              aria-invalid={invalidos.dataNascimento || undefined}
+            />
+          </div>
+
+          <div className="lp-campo">
+            <label htmlFor={`${base}-genero`}>
+              Género <span className="lp-obrigatorio">*</span>
+            </label>
+            <select
+              id={`${base}-genero`}
+              className="lp-input"
+              value={genero}
+              onChange={(e) => setGenero(e.target.value)}
+              aria-invalid={invalidos.genero || undefined}
+            >
+              <option value="">Escolher...</option>
+              <option value="F">Feminino</option>
+              <option value="M">Masculino</option>
+              <option value="Outro">Outro</option>
+            </select>
           </div>
 
           <div className="lp-campo">
